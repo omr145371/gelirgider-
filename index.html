@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#4f46e5">
+<title>Gelir Gider</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #f5f7fb; --card: #fff; --primary: #4f46e5; --primary-dark: #3730a3;
+    --income: #10b981; --expense: #ef4444; --text: #1f2937;
+    --muted: #6b7280; --border: #e5e7eb;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg); color: var(--text); padding-bottom: 100px; min-height: 100vh; }
+  header { background: var(--primary); color: #fff; padding: 16px 20px;
+    position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+  header h1 { font-size: 18px; font-weight: 600; }
+  .container { padding: 16px; max-width: 700px; margin: 0 auto; }
+  .month-nav { display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .month-nav button { background: none; border: none; font-size: 24px; color: var(--primary);
+    padding: 4px 12px; cursor: pointer; border-radius: 8px; }
+  .month-nav button:active { background: #eef2ff; }
+  .month-nav span { font-weight: 600; font-size: 16px; }
+  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .summary-card { background: var(--card); border-radius: 12px; padding: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .summary-card.balance { grid-column: 1 / -1;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; }
+  .summary-card .label { font-size: 12px; color: var(--muted); text-transform: uppercase;
+    letter-spacing: .5px; margin-bottom: 6px; }
+  .summary-card.balance .label { color: rgba(255,255,255,.85); }
+  .summary-card .value { font-size: 20px; font-weight: 700; }
+  .summary-card.balance .value { font-size: 28px; }
+  .summary-card.income .value { color: var(--income); }
+  .summary-card.expense .value { color: var(--expense); }
+  .section-title { font-size: 14px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .5px; margin: 20px 0 10px; padding-left: 4px; }
+  .transaction { background: var(--card); border-radius: 12px; padding: 12px 14px;
+    margin-bottom: 8px; display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06); cursor: pointer; transition: transform .1s; }
+  .transaction:active { transform: scale(.98); }
+  .transaction .icon { width: 42px; height: 42px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .transaction.income .icon { background: #d1fae5; }
+  .transaction.expense .icon { background: #fee2e2; }
+  .transaction .info { flex: 1; min-width: 0; }
+  .transaction .cat { font-weight: 600; font-size: 14px; }
+  .transaction .note { font-size: 12px; color: var(--muted); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .transaction .inst { font-size: 11px; color: var(--primary); font-weight: 600; margin-top: 2px; }
+  .transaction .right { text-align: right; flex-shrink: 0; }
+  .transaction .amount { font-weight: 700; font-size: 15px; }
+  .transaction.income .amount { color: var(--income); }
+  .transaction.expense .amount { color: var(--expense); }
+  .transaction .date { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+  .empty .icon { font-size: 48px; margin-bottom: 12px; }
+  .fab { position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px;
+    border-radius: 50%; background: var(--primary); color: #fff; border: none; font-size: 32px;
+    box-shadow: 0 4px 12px rgba(79,70,229,.4); cursor: pointer; z-index: 20;
+    display: flex; align-items: center; justify-content: center; transition: transform .2s; }
+  .fab:active { transform: scale(.92); }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none;
+    z-index: 30; align-items: flex-end; justify-content: center; }
+  .modal.open { display: flex; }
+  .modal-content { background: #fff; width: 100%; max-width: 500px;
+    border-radius: 20px 20px 0 0; padding: 20px; max-height: 90vh; overflow-y: auto;
+    animation: slideUp .25s ease; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .modal-header h2 { font-size: 18px; }
+  .close-btn { background: none; border: none; font-size: 28px; color: var(--muted); cursor: pointer; line-height: 1; }
+  .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    margin-bottom: 16px; background: #f3f4f6; padding: 4px; border-radius: 10px; }
+  .type-toggle button { padding: 10px; border: none; border-radius: 8px; background: none;
+    font-weight: 600; color: var(--muted); cursor: pointer; font-size: 14px; }
+  .type-toggle button.active.income { background: var(--income); color: #fff; }
+  .type-toggle button.active.expense { background: var(--expense); color: #fff; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; font-weight: 600;
+    color: var(--muted); margin-bottom: 6px; }
+  .field input, .field select, .field textarea { width: 100%; padding: 12px;
+    border: 1px solid var(--border); border-radius: 10px; font-size: 15px; background: #fff;
+    font-family: inherit; }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--primary); }
+  .field.amount input { font-size: 24px; font-weight: 700; text-align: center; }
+  .btn-primary { width: 100%; padding: 14px; background: var(--primary); color: #fff;
+    border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  .btn-primary:active { background: var(--primary-dark); }
+  .btn-danger { width: 100%; padding: 12px; background: #fee2e2; color: var(--expense);
+    border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  .menu-btn { background: rgba(255,255,255,.2); border: none; color: #fff;
+    padding: 6px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .recurring-toggle { display: flex; align-items: center; gap: 10px;
+    padding: 12px; background: #eef2ff; border-radius: 10px; margin: 14px 0; cursor: pointer;
+    font-weight: 600; color: var(--primary); }
+  .recurring-toggle input { width: 20px; height: 20px; }
+  .recurring-options { background: #f9fafb; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  .recurring-options .field { margin-bottom: 12px; }
+  .radio-opt { display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+    background: #fff; border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+    font-weight: 500; font-size: 13px; }
+  .radio-opt input { width: auto; }
+  .radio-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .recurring-info { background: #eef2ff; color: var(--primary);
+    padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; margin-bottom: 14px; }
+  .chart-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+  .chart-bar .name { width: 100px; flex-shrink: 0; }
+  .chart-bar .track { flex: 1; height: 20px; background: #f3f4f6; border-radius: 10px; overflow: hidden; }
+  .chart-bar .fill { height: 100%; background: var(--primary); border-radius: 10px; transition: width .3s; }
+  .chart-bar .val { width: 90px; text-align: right; font-weight: 600; font-size: 12px; }
+  .choice-modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 100;
+    display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .choice-content { background: #fff; border-radius: 16px; padding: 20px;
+    max-width: 400px; width: 100%; animation: fadeIn .2s; }
+  @keyframes fadeIn { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: scale(1); } }
+  .choice-content h3 { margin-bottom: 16px; font-size: 16px; text-align: center; }
+  .choice-content button { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h1>💰 Gelir Gider</h1>
+    <button class="menu-btn" onclick="openMenu()">⋮ Menü</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="month-nav">
+    <button onclick="changeMonth(-1)">‹</button>
+    <span id="monthLabel"></span>
+    <button onclick="changeMonth(1)">›</button>
+  </div>
+  <div class="summary">
+    <div class="summary-card balance">
+      <div class="label">Bakiye</div>
+      <div class="value" id="balance">₺0,00</div>
+    </div>
+    <div class="summary-card income">
+      <div class="label">Gelir</div>
+      <div class="value" id="totalIncome">₺0,00</div>
+    </div>
+    <div class="summary-card expense">
+      <div class="label">Gider</div>
+      <div class="value" id="totalExpense">₺0,00</div>
+    </div>
+  </div>
+  <div id="categoryBreakdown"></div>
+  <div id="transactions"></div>
+</div>
+
+<button class="fab" onclick="openModal()">+</button>
+
+<!-- Add/Edit Modal -->
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 id="modalTitle">Yeni Kayıt</h2>
+      <button class="close-btn" onclick="closeModal()">×</button>
+    </div>
+
+    <div id="recurringInfo" class="recurring-info" style="display:none"></div>
+
+    <div class="type-toggle">
+      <button id="typeExpense" class="active expense" onclick="setType('expense')">Gider</button>
+      <button id="typeIncome" class="income" onclick="setType('income')">Gelir</button>
+    </div>
+
+    <div class="field amount">
+      <label>Tutar (₺)</label>
+      <input type="number" id="amount" step="0.01" placeholder="0,00" inputmode="decimal">
+    </div>
+
+    <div class="field">
+      <label>Kategori</label>
+      <select id="category"></select>
+    </div>
+
+    <div class="field">
+      <label id="dateLabel">Tarih</label>
+      <input type="date" id="date">
+    </div>
+
+    <div class="field">
+      <label>Not (opsiyonel)</label>
+      <textarea id="note" rows="2" placeholder="Açıklama..."></textarea>
+    </div>
+
+    <label class="recurring-toggle" id="recurringToggle">
+      <input type="checkbox" id="isRecurring" onchange="toggleRecurring()">
+      <span>🔁 Tekrarlayan işlem</span>
+    </label>
+
+    <div id="recurringOptions" class="recurring-options" style="display:none">
+      <div class="field">
+        <label>Sıklık</label>
+        <select id="recurFrequency">
+          <option value="monthly">Her Ay</option>
+          <option value="yearly">Her Yıl</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Bitiş</label>
+        <div class="radio-group">
+          <label class="radio-opt">
+            <input type="radio" name="recEnd" value="infinite" checked onchange="toggleRecEnd()">
+            <span>Süresiz</span>
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="recEnd" value="installment" onchange="toggleRecEnd()">
+            <span>Taksitli</span>
+          </label>
+        </div>
+      </div>
+      <div class="field" id="installmentField" style="display:none">
+        <label>Kaç taksit?</label>
+        <input type="number" id="installmentCount" min="2" value="12" inputmode="numeric">
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="saveTransaction()">Kaydet</button>
+    <button class="btn-danger" id="deleteBtn" onclick="deleteTransaction()" style="display:none">Sil</button>
+  </div>
+</div>
+
+<!-- Menu Modal -->
+<div class="modal" id="menuModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Menü</h2>
+      <button class="close-btn" onclick="closeMenu()">×</button>
+    </div>
+    <button class="btn-primary" onclick="exportData()">📥 Verileri Dışa Aktar (JSON)</button>
+    <button class="btn-primary" onclick="document.getElementById('importFile').click()" style="background:#10b981">📤 Verileri İçe Aktar</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+    <button class="btn-primary" onclick="exportCSV()" style="background:#f59e0b">📊 CSV Olarak İndir</button>
+    <button class="btn-danger" onclick="clearAll()">🗑️ Tüm Verileri Sil</button>
+  </div>
+</div>
+
+<script>
+const CATEGORIES = {
+  expense: [
+    {id:'market', name:'Market', icon:'🛒'},
+    {id:'yemek', name:'Yemek', icon:'🍽️'},
+    {id:'ulasim', name:'Ulaşım', icon:'🚗'},
+    {id:'fatura', name:'Fatura', icon:'💡'},
+    {id:'kira', name:'Kira', icon:'🏠'},
+    {id:'saglik', name:'Sağlık', icon:'💊'},
+    {id:'eglence', name:'Eğlence', icon:'🎬'},
+    {id:'giyim', name:'Giyim', icon:'👕'},
+    {id:'egitim', name:'Eğitim', icon:'📚'},
+    {id:'taksit', name:'Taksit', icon:'💳'},
+    {id:'diger', name:'Diğer', icon:'📦'}
+  ],
+  income: [
+    {id:'maas', name:'Maaş', icon:'💼'},
+    {id:'ekgelir', name:'Ek Gelir', icon:'💵'},
+    {id:'hediye', name:'Hediye', icon:'🎁'},
+    {id:'yatirim', name:'Yatırım', icon:'📈'},
+    {id:'diger', name:'Diğer', icon:'📦'}
+  ]
+};
+
+let transactions = JSON.parse(localStorage.getItem('gg_transactions') || '[]');
+let recurringTemplates = JSON.parse(localStorage.getItem('gg_recurring') || '[]');
+let currentDate = new Date();
+let currentType = 'expense';
+let editingId = null;
+
+const fmt = (n) => '₺' + Number(n).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2});
+const monthNames = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const getCat = (type, id) => (CATEGORIES[type] || []).find(c => c.id === id) || {name:id, icon:'📦'};
+const save = () => localStorage.setItem('gg_transactions', JSON.stringify(transactions));
+const saveRecurring = () => localStorage.setItem('gg_recurring', JSON.stringify(recurringTemplates));
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- Custom choice dialog ----
+function showChoice(title, options) {
+  return new Promise(resolve => {
+    const div = document.createElement('div');
+    div.className = 'choice-modal';
+    div.innerHTML = `<div class="choice-content">
+      <h3>${title}</h3>
+      ${options.map((opt, i) => `<button class="btn-primary" data-idx="${i}">${opt}</button>`).join('')}
+      <button class="btn-danger" data-cancel="1" style="margin-top:4px">İptal</button>
+    </div>`;
+    document.body.appendChild(div);
+    div.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      div.remove();
+      if (btn.dataset.cancel) resolve(-1);
+      else resolve(parseInt(btn.dataset.idx));
+    });
+  });
+}
+
+// ---- Recurring generation ----
+function generateForMonth(year, month) {
+  let changed = false;
+  const mKey = `${year}-${String(month+1).padStart(2,'0')}`;
+  recurringTemplates.forEach(tpl => {
+    if (!tpl.active) return;
+    const start = new Date(tpl.startDate);
+    const monthsDiff = (year - start.getFullYear()) * 12 + (month - start.getMonth());
+    if (monthsDiff < 0) return;
+    if (tpl.frequency === 'yearly' && month !== start.getMonth()) return;
+    if (tpl.installmentTotal && monthsDiff >= tpl.installmentTotal) return;
+
+    const instanceKey = `${tpl.id}_${mKey}`;
+    if (tpl.skippedKeys && tpl.skippedKeys.includes(instanceKey)) return;
+    if (transactions.some(t => t.recurringKey === instanceKey)) return;
+
+    const day = Math.min(start.getDate(), new Date(year, month+1, 0).getDate());
+    const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    if (tpl.endDate && dateStr > tpl.endDate) return;
+
+    const installmentInfo = tpl.installmentTotal ?
+      { current: monthsDiff + 1, total: tpl.installmentTotal } : null;
+
+    transactions.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+      type: tpl.type, amount: tpl.amount, category: tpl.category,
+      date: dateStr, note: tpl.note,
+      recurringId: tpl.id, recurringKey: instanceKey,
+      installmentInfo
+    });
+    changed = true;
+  });
+  if (changed) save();
+}
+
+function createRecurringTemplate(tpl) {
+  recurringTemplates.push(tpl);
+  saveRecurring();
+  // Generate all past months + 12 months ahead (or all if installment)
+  const start = new Date(tpl.startDate);
+  const now = new Date();
+  const maxFuture = new Date(now.getFullYear(), now.getMonth() + 12, 1);
+  let y = start.getFullYear(), m = start.getMonth();
+  let guard = 0;
+  while (guard++ < 200) {
+    const mDate = new Date(y, m, 1);
+    if (mDate > maxFuture) break;
+    if (tpl.installmentTotal) {
+      const monthsDiff = (y - start.getFullYear()) * 12 + (m - start.getMonth());
+      if (monthsDiff >= tpl.installmentTotal) break;
+    }
+    generateForMonth(y, m);
+    m++;
+    if (m > 11) { m = 0; y++; }
+  }
+}
+
+// ---- Rendering ----
+function render() {
+  // Lazy generation for viewed month
+  generateForMonth(currentDate.getFullYear(), currentDate.getMonth());
+
+  const y = currentDate.getFullYear();
+  const m = currentDate.getMonth();
+  document.getElementById('monthLabel').textContent = `${monthNames[m]} ${y}`;
+
+  const monthTx = transactions.filter(t => {
+    const d = new Date(t.date);
+    return d.getFullYear() === y && d.getMonth() === m;
+  }).sort((a,b) => b.date.localeCompare(a.date));
+
+  const income = monthTx.filter(t => t.type==='income').reduce((s,t) => s + Number(t.amount), 0);
+  const expense = monthTx.filter(t => t.type==='expense').reduce((s,t) => s + Number(t.amount), 0);
+
+  document.getElementById('totalIncome').textContent = fmt(income);
+  document.getElementById('totalExpense').textContent = fmt(expense);
+  document.getElementById('balance').textContent = fmt(income - expense);
+
+  const breakdown = document.getElementById('categoryBreakdown');
+  const catTotals = {};
+  monthTx.filter(t => t.type==='expense').forEach(t => {
+    catTotals[t.category] = (catTotals[t.category] || 0) + Number(t.amount);
+  });
+  const sorted = Object.entries(catTotals).sort((a,b) => b[1] - a[1]);
+  if (sorted.length > 0) {
+    breakdown.innerHTML = '<div class="section-title">Gider Dağılımı</div>' + sorted.map(([cat, total]) => {
+      const c = getCat('expense', cat);
+      const pct = expense > 0 ? (total / expense * 100) : 0;
+      return `<div class="chart-bar">
+        <div class="name">${c.icon} ${c.name}</div>
+        <div class="track"><div class="fill" style="width:${pct}%"></div></div>
+        <div class="val">${fmt(total)}</div>
+      </div>`;
+    }).join('');
+  } else breakdown.innerHTML = '';
+
+  const list = document.getElementById('transactions');
+  if (monthTx.length === 0) {
+    list.innerHTML = `<div class="empty">
+      <div class="icon">📋</div>
+      <div>Bu ay için henüz kayıt yok.</div>
+      <div style="font-size:13px; margin-top:6px;">+ butonuna basarak ekleyin</div>
+    </div>`;
+  } else {
+    list.innerHTML = '<div class="section-title">İşlemler</div>' + monthTx.map(t => {
+      const c = getCat(t.type, t.category);
+      const d = new Date(t.date);
+      const dateStr = `${d.getDate()} ${monthNames[d.getMonth()]}`;
+      const recIcon = t.recurringId ? ' 🔄' : '';
+      const instText = t.installmentInfo ?
+        `<div class="inst">📅 ${t.installmentInfo.current}/${t.installmentInfo.total} taksit</div>` : '';
+      return `<div class="transaction ${t.type}" onclick="editTransaction('${t.id}')">
+        <div class="icon">${c.icon}</div>
+        <div class="info">
+          <div class="cat">${c.name}${recIcon}</div>
+          ${t.note ? `<div class="note">${escapeHtml(t.note)}</div>` : ''}
+          ${instText}
+        </div>
+        <div class="right">
+          <div class="amount">${t.type === 'income' ? '+' : '-'}${fmt(t.amount)}</div>
+          <div class="date">${dateStr}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function changeMonth(delta) {
+  currentDate.setMonth(currentDate.getMonth() + delta);
+  render();
+}
+
+// ---- Modal ----
+function openModal(id = null) {
+  editingId = id;
+  const modal = document.getElementById('modal');
+  const title = document.getElementById('modalTitle');
+  const deleteBtn = document.getElementById('deleteBtn');
+  const recToggle = document.getElementById('recurringToggle');
+  const recInfo = document.getElementById('recurringInfo');
+  const recOpts = document.getElementById('recurringOptions');
+
+  if (id) {
+    const t = transactions.find(x => x.id === id);
+    if (!t) return;
+    title.textContent = 'Düzenle';
+    deleteBtn.style.display = 'block';
+    setType(t.type);
+    document.getElementById('amount').value = t.amount;
+    document.getElementById('category').value = t.category;
+    document.getElementById('date').value = t.date;
+    document.getElementById('note').value = t.note || '';
+
+    if (t.recurringId) {
+      const tpl = recurringTemplates.find(r => r.id === t.recurringId);
+      recToggle.style.display = 'none';
+      recOpts.style.display = 'none';
+      document.getElementById('dateLabel').textContent = 'Tarih';
+      if (tpl) {
+        const freqText = tpl.frequency === 'yearly' ? 'Her yıl' : 'Her ay';
+        const instText = t.installmentInfo ?
+          ` · ${t.installmentInfo.current}/${t.installmentInfo.total} taksit` :
+          (tpl.installmentTotal ? ` · ${tpl.installmentTotal} taksit` : ' · Süresiz');
+        recInfo.style.display = 'block';
+        recInfo.textContent = `🔄 Tekrarlayan (${freqText}${instText})`;
+      }
+    } else {
+      recToggle.style.display = 'flex';
+      document.getElementById('isRecurring').checked = false;
+      recInfo.style.display = 'none';
+      recOpts.style.display = 'none';
+      document.getElementById('dateLabel').textContent = 'Tarih';
+    }
+  } else {
+    title.textContent = 'Yeni Kayıt';
+    deleteBtn.style.display = 'none';
+    setType('expense');
+    document.getElementById('amount').value = '';
+    document.getElementById('date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('note').value = '';
+    document.getElementById('isRecurring').checked = false;
+    recToggle.style.display = 'flex';
+    recInfo.style.display = 'none';
+    recOpts.style.display = 'none';
+    document.getElementById('dateLabel').textContent = 'Tarih';
+    document.getElementById('recurFrequency').value = 'monthly';
+    document.getElementById('installmentCount').value = 12;
+    document.querySelector('input[name="recEnd"][value="infinite"]').checked = true;
+    document.getElementById('installmentField').style.display = 'none';
+  }
+  modal.classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  editingId = null;
+}
+
+function setType(type) {
+  currentType = type;
+  document.getElementById('typeExpense').classList.toggle('active', type === 'expense');
+  document.getElementById('typeIncome').classList.toggle('active', type === 'income');
+  const sel = document.getElementById('category');
+  sel.innerHTML = CATEGORIES[type].map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+}
+
+function toggleRecurring() {
+  const checked = document.getElementById('isRecurring').checked;
+  document.getElementById('recurringOptions').style.display = checked ? 'block' : 'none';
+  document.getElementById('dateLabel').textContent = checked ? 'Başlangıç Tarihi' : 'Tarih';
+}
+
+function toggleRecEnd() {
+  const val = document.querySelector('input[name="recEnd"]:checked').value;
+  document.getElementById('installmentField').style.display = val === 'installment' ? 'block' : 'none';
+}
+
+async function saveTransaction() {
+  const amountInput = document.getElementById('amount').value.replace(',', '.');
+  const amount = parseFloat(amountInput);
+  const category = document.getElementById('category').value;
+  const date = document.getElementById('date').value;
+  const note = document.getElementById('note').value.trim();
+
+  if (!amount || amount <= 0) { alert('Lütfen geçerli bir tutar girin.'); return; }
+  if (!date) { alert('Lütfen tarih seçin.'); return; }
+
+  if (editingId) {
+    const t = transactions.find(x => x.id === editingId);
+    if (!t) return;
+    if (t.recurringId) {
+      const choice = await showChoice('Bu işlem tekrarlayan bir serinin parçası. Nasıl güncellemek istersin?', [
+        '📝 Sadece bu işlemi güncelle',
+        '🔄 Bu ve sonrakileri güncelle',
+        '❌ Tüm seriyi güncelle'
+      ]);
+      if (choice === -1) return;
+
+      if (choice >= 1) {
+        const tpl = recurringTemplates.find(r => r.id === t.recurringId);
+        if (tpl) {
+          tpl.amount = amount; tpl.type = currentType;
+          tpl.category = category; tpl.note = note;
+          saveRecurring();
+        }
+        const thisDate = new Date(t.date);
+        transactions.forEach(x => {
+          if (x.recurringId === t.recurringId) {
+            const xd = new Date(x.date);
+            if (choice === 1 && xd < thisDate) return;
+            x.type = currentType; x.amount = amount;
+            x.category = category; x.note = note;
+          }
+        });
+      }
+      t.date = date;
+    } else {
+      t.amount = amount; t.type = currentType; t.category = category;
+      t.date = date; t.note = note;
+    }
+  } else {
+    const isRec = document.getElementById('isRecurring').checked;
+    if (isRec) {
+      const frequency = document.getElementById('recurFrequency').value;
+      const endType = document.querySelector('input[name="recEnd"]:checked').value;
+      const installmentTotal = endType === 'installment' ?
+        parseInt(document.getElementById('installmentCount').value) : null;
+      if (endType === 'installment' && (!installmentTotal || installmentTotal < 2)) {
+        alert('Lütfen en az 2 taksit girin.'); return;
+      }
+      const tpl = {
+        id: 'rec_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+        type: currentType, amount, category, note,
+        frequency, startDate: date,
+        installmentTotal, active: true, skippedKeys: []
+      };
+      createRecurringTemplate(tpl);
+    } else {
+      transactions.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+        type: currentType, amount, category, date, note
+      });
+    }
+  }
+  save(); render(); closeModal();
+}
+
+async function deleteTransaction() {
+  if (!editingId) return;
+  const t = transactions.find(x => x.id === editingId);
+  if (!t) return;
+
+  if (t.recurringId) {
+    const choice = await showChoice('Bu tekrarlayan bir işlem. Ne yapmak istersin?', [
+      '🗑️ Sadece bu işlemi sil',
+      '⏭️ Bu ve sonrakileri sil',
+      '❌ Tüm seriyi sil'
+    ]);
+    if (choice === -1) return;
+
+    if (choice === 0) {
+      const tpl = recurringTemplates.find(r => r.id === t.recurringId);
+      if (tpl) {
+        tpl.skippedKeys = tpl.skippedKeys || [];
+        tpl.skippedKeys.push(t.recurringKey);
+        saveRecurring();
+      }
+      transactions = transactions.filter(x => x.id !== t.id);
+    } else if (choice === 1) {
+      const thisDate = new Date(t.date);
+      transactions = transactions.filter(x =>
+        !(x.recurringId === t.recurringId && new Date(x.date) >= thisDate)
+      );
+      const tpl = recurringTemplates.find(r => r.id === t.recurringId);
+      if (tpl) {
+        const dayBefore = new Date(thisDate);
+        dayBefore.setDate(dayBefore.getDate() - 1);
+        tpl.endDate = dayBefore.toISOString().split('T')[0];
+        saveRecurring();
+      }
+    } else if (choice === 2) {
+      transactions = transactions.filter(x => x.recurringId !== t.recurringId);
+      recurringTemplates = recurringTemplates.filter(r => r.id !== t.recurringId);
+      saveRecurring();
+    }
+  } else {
+    if (!confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
+    transactions = transactions.filter(x => x.id !== editingId);
+  }
+  save(); render(); closeModal();
+}
+
+function editTransaction(id) { openModal(id); }
+
+function openMenu() { document.getElementById('menuModal').classList.add('open'); }
+function closeMenu() { document.getElementById('menuModal').classList.remove('open'); }
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({
+    transactions, recurringTemplates,
+    exportedAt: new Date().toISOString()
+  }, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `gelir-gider-${new Date().toISOString().split('T')[0]}.json`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data.transactions && Array.isArray(data.transactions)) {
+        if (!confirm('Veriler içe aktarılacak. Mevcut veriler korunacak. Devam?')) return;
+        const exT = new Set(transactions.map(t => t.id));
+        data.transactions.forEach(t => { if (!exT.has(t.id)) transactions.push(t); });
+        if (data.recurringTemplates) {
+          const exR = new Set(recurringTemplates.map(r => r.id));
+          data.recurringTemplates.forEach(r => { if (!exR.has(r.id)) recurringTemplates.push(r); });
+          saveRecurring();
+        }
+        save(); render(); closeMenu();
+        alert('Veriler başarıyla içe aktarıldı!');
+      } else if (Array.isArray(data)) {
+        if (!confirm(data.length + ' kayıt içe aktarılacak. Devam?')) return;
+        const ex = new Set(transactions.map(t => t.id));
+        data.forEach(t => { if (!ex.has(t.id)) transactions.push(t); });
+        save(); render(); closeMenu();
+        alert('Veriler başarıyla içe aktarıldı!');
+      } else throw new Error('Geçersiz format');
+    } catch (err) { alert('Dosya okunamadı: ' + err.message); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function exportCSV() {
+  const rows = [['Tarih','Tür','Kategori','Tutar','Not','Tekrarlayan','Taksit']];
+  transactions.slice().sort((a,b) => a.date.localeCompare(b.date)).forEach(t => {
+    const c = getCat(t.type, t.category);
+    rows.push([
+      t.date, t.type==='income'?'Gelir':'Gider', c.name,
+      String(t.amount).replace('.',','), t.note||'',
+      t.recurringId ? 'Evet' : 'Hayır',
+      t.installmentInfo ? `${t.installmentInfo.current}/${t.installmentInfo.total}` : ''
+    ]);
+  });
+  const csv = '\uFEFF' + rows.map(r => r.map(v => '"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `gelir-gider-${new Date().toISOString().split('T')[0]}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+function clearAll() {
+  if (!confirm('TÜM veriler silinecek. Emin misiniz?')) return;
+  if (!confirm('Bu işlem geri alınamaz. Son onay?')) return;
+  transactions = []; recurringTemplates = [];
+  save(); saveRecurring(); render(); closeMenu();
+}
+
+// Init
+setType('expense');
+document.getElementById('date').value = new Date().toISOString().split('T')[0];
+render();
+
+document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.getElementById('menuModal').addEventListener('click', e => { if (e.target.id === 'menuModal') closeMenu(); });
+document.getElementById('amount').addEventListener('keydown', e => { if (e.key === 'Enter') saveTransaction(); });
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
